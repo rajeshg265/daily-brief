@@ -172,9 +172,9 @@ async function morning(force = false) {
   if (!owner) { console.log('no owner yet: send /start to the bot'); return; }
   if (!force) {
     // Two scheduled runs an hour apart cover daylight saving; GitHub may start them late, so
-    // accept a 3-hour window from 6:00 local and send at most once per local day.
+    // accept 6:15–8:59 local and send at most once per local day.
     const mins = ny.hour * 60 + ny.minute;
-    if (mins < 6 * 60 || mins >= 9 * 60) { console.log('outside the morning window; skipping'); return; }
+    if (mins < 6 * 60 + 15 || mins >= 9 * 60) { console.log('outside the morning window; skipping'); return; }
     if (owner.lastMorning === today) { console.log('already sent today; skipping'); return; }
   }
   await deliver(owner.chatId);

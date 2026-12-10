@@ -3,8 +3,11 @@ name: Daily brief
 on:
   schedule:
     - cron: '*/5 * * * *'   # answer /brief and Refresh
-    - cron: '30 10 * * *'   # morning brief (summer)
-    - cron: '30 11 * * *'   # morning brief (winter)
+    # Morning brief: several off-peak attempts (GitHub drops scheduled runs under load);
+    # the bot sends at most once per day, inside its morning window.
+    - cron: '7,23,41,53 10 * * *'
+    - cron: '7,23,41,53 11 * * *'
+    - cron: '9,27 12 * * *'
     - cron: '0 12 1 * *'    # monthly keep-alive (GitHub pauses idle schedules after 60 days)
   workflow_dispatch:
     inputs:
@@ -24,7 +27,7 @@ jobs:
       has_out: ${{ steps.out.outputs.has_out }}
     timeout-minutes: 10
     concurrency:
-      group: ${{ (github.event.schedule == '30 10 * * *' || github.event.schedule == '30 11 * * *') && 'morning' || 'poll' }}
+      group: ${{ (github.event.schedule != '' && github.event.schedule != '*/5 * * * *') && 'morning' || 'poll' }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
@@ -33,10 +36,10 @@ jobs:
         id: mode
         run: |
           case "${{ github.event.schedule }}" in
-            '30 10 * * *'|'30 11 * * *') echo "mode=morning" >> "$GITHUB_OUTPUT" ;;
+            '*/5 * * * *') echo "mode=poll" >> "$GITHUB_OUTPUT" ;;
             '0 12 1 * *') echo "mode=keepalive" >> "$GITHUB_OUTPUT" ;;
             '') echo "mode=${{ inputs.mode }}" >> "$GITHUB_OUTPUT" ;;
-            *) echo "mode=poll" >> "$GITHUB_OUTPUT" ;;
+            *) echo "mode=morning" >> "$GITHUB_OUTPUT" ;;
           esac
 
       - name: Keep schedules alive
