@@ -71,7 +71,7 @@ function marketPanels(d) {
   const stocks = card('AI stocks', d.quotes.error ? failed('stock prices')
     : `<table>${AI_STOCKS.map(([s, label]) => (q[s] ? row(label, s, esc(q[s].last), q[s]) : row(label, s, '–', null))).join('')}</table>`);
 
-  return `<div class="masonry">${indices}${metals}${crypto}${stocks}</div>`;
+  return `<div class="flow">${indices}${metals}${crypto}${stocks}</div>`;
 }
 
 function newsCards(g, now, emptyText) {
@@ -91,26 +91,13 @@ function newsCards(g, now, emptyText) {
   return groups.map((x) => card(`${g.name} · ${x.name}`, `<ol>${x.items.map(li).join('')}</ol>`, g.home)).join('');
 }
 
-// News under region headings (CONFIG.NEWS_SECTIONS), cards left to right in reading order.
-// Sources not named in a section follow at the end.
+// News as full-width sections stacked in reading order (CONFIG.NEWS_SECTIONS gives the order);
+// each section's headlines run across columns, numbered left to right.
 function newsPane(sites, now) {
-  const cards = (list) => `<div class="rows">${list.map((g) => newsCards(g, now, 'No headlines found.')).join('')}</div>`;
-  const sections = CONFIG.NEWS_SECTIONS || [];
-  if (!sections.length) return cards(sites);
-  const byName = new Map(sites.map((g) => [g.name, g]));
-  const used = new Set();
-  let html = '';
-  for (const [heading, names] of sections) {
-    const list = names.filter((n) => byName.has(n)).map((n) => {
-      used.add(n);
-      const g = byName.get(n);
-      const prefix = `${heading} · `;
-      return g.name.startsWith(prefix) ? { ...g, name: g.name.slice(prefix.length) } : g;
-    });
-    if (list.length) html += `<h3 class="group-title">${esc(heading)}</h3>${cards(list)}`;
-  }
-  const rest = sites.filter((g) => !used.has(g.name));
-  return html + (rest.length ? cards(rest) : '');
+  const order = (CONFIG.NEWS_SECTIONS || []).flatMap(([, names]) => names);
+  const rank = (g) => { const i = order.indexOf(g.name); return i < 0 ? order.length : i; };
+  const list = [...sites].sort((a, b) => rank(a) - rank(b));
+  return `<div class="stack">${list.map((g) => newsCards(g, now, 'No headlines found.')).join('')}</div>`;
 }
 
 const TABS = [['weather', 'Weather'], ['markets', 'Markets'], ['news', 'News'], ['following', 'Following']];
@@ -124,7 +111,7 @@ export function buildPage(d) {
     weather: weatherBlock(d),
     markets: marketPanels(d),
     news: newsPane(d.sites, now),
-    following: `<div class="rows">${d.topics.map((g) => newsCards(g, now, 'Nothing new.')).join('')}</div>`,
+    following: `<div class="stack">${d.topics.map((g) => newsCards(g, now, 'Nothing new.')).join('')}</div>`,
   };
   return `<header class="top"><div class="wrap">`
     + `<div class="date">${when.date} · updated ${when.time}</div>`
@@ -149,6 +136,7 @@ export const BRIEF_JS = `function initBrief(){
     toggle.textContent = mode==='page' ? 'Tabs' : 'One page';
     panes.forEach(function(p){ p.hidden = mode==='tabs' && p.id!==current; });
     tabs.forEach(function(t){ t.classList.toggle('on', mode==='tabs' && t.getAttribute('data-tab')===current); });
+    pack();
   }
   tabs.forEach(function(t){ t.addEventListener('click', function(e){
     current=t.getAttribute('data-tab');
@@ -156,4 +144,20 @@ export const BRIEF_JS = `function initBrief(){
   }); });
   toggle.addEventListener('click', function(){ mode = mode==='tabs' ? 'page' : 'tabs'; localStorage.setItem(KEY, mode); render(); });
   render();
+  var t; window.addEventListener('resize', function(){ clearTimeout(t); t=setTimeout(pack, 120); });
+}
+// Ordered masonry: cards keep reading order, each goes into the currently shortest column.
+function pack(){
+  [].forEach.call(document.querySelectorAll('.flow'), function(flow){
+    if(!flow.offsetWidth) return;
+    if(!flow._cards) flow._cards=[].slice.call(flow.children);
+    var n=Math.max(1, Math.floor((flow.offsetWidth+12)/(330+12)));
+    if(flow._n===n) return; flow._n=n;
+    flow.innerHTML=''; flow.classList.add('packed');
+    var cols=[]; for(var i=0;i<n;i++){ var c=document.createElement('div'); c.className='col'; flow.appendChild(c); cols.push(c); }
+    flow._cards.forEach(function(card){
+      var short=cols[0]; cols.forEach(function(c){ if(c.offsetHeight<short.offsetHeight) short=c; });
+      short.appendChild(card);
+    });
+  });
 }`;
