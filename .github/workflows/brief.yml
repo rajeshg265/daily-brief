@@ -1,0 +1,141 @@
+name: Daily brief
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'   # answer /brief and Refresh
+    - cron: '30 10 * * *'   # morning brief (summer)
+    - cron: '30 11 * * *'   # morning brief (winter)
+    - cron: '0 12 1 * *'    # monthly keep-alive (GitHub pauses idle schedules after 60 days)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'send = brief now, clear = empty the chat'
+        type: choice
+        options: [send, poll, clear]
+        default: send
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    outputs:
+      has_out: ${{ steps.out.outputs.has_out }}
+    timeout-minutes: 10
+    concurrency:
+      group: ${{ (github.event.schedule == '30 10 * * *' || github.event.schedule == '30 11 * * *') && 'morning' || 'poll' }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick mode
+        id: mode
+        run: |
+          case "${{ github.event.schedule }}" in
+            '30 10 * * *'|'30 11 * * *') echo "mode=morning" >> "$GITHUB_OUTPUT" ;;
+            '0 12 1 * *') echo "mode=keepalive" >> "$GITHUB_OUTPUT" ;;
+            '') echo "mode=${{ inputs.mode }}" >> "$GITHUB_OUTPUT" ;;
+            *) echo "mode=poll" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - name: Keep schedules alive
+        if: steps.mode.outputs.mode == 'keepalive'
+        run: |
+          git config user.name "daily-brief-bot"
+          git config user.email "daily-brief-bot@users.noreply.github.com"
+          git commit --allow-empty -m "keep-alive"
+          git push
+
+      - uses: actions/setup-node@v4
+        if: steps.mode.outputs.mode != 'keepalive'
+        with:
+          node-version: 22
+
+      - name: Restore bot state
+        if: steps.mode.outputs.mode != 'keepalive'
+        uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: state-${{ github.run_id }}
+          restore-keys: state-
+
+      - name: Write private settings
+        if: steps.mode.outputs.mode != 'keepalive'
+        env:
+          BRIEF_CONFIG: ${{ secrets.BRIEF_CONFIG }}
+        run: printf '%s' "$BRIEF_CONFIG" > src/lib/config.js
+
+      - name: Run bot
+        if: steps.mode.outputs.mode != 'keepalive'
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          PAGE_KEY: ${{ secrets.PAGE_KEY }}
+        run: |
+          before=$(cat state/owner.json 2>/dev/null || true)
+          node src/bot.mjs "${{ steps.mode.outputs.mode }}"
+          after=$(cat state/owner.json 2>/dev/null || true)
+          if [ -n "$after" ] && [ "$before" != "$after" ]; then echo "STATE_CHANGED=1" >> "$GITHUB_ENV"; fi
+
+      - name: Save bot state
+        if: env.STATE_CHANGED == '1'
+        uses: actions/cache/save@v4
+        with:
+          path: state
+          key: state-${{ github.run_id }}
+
+      - name: Check for a brief to deliver
+        id: out
+        if: steps.mode.outputs.mode != 'keepalive'
+        run: if [ -f out/outbox.json ]; then echo "has_out=1" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Hand the brief to the deliver job
+        if: steps.out.outputs.has_out == '1'
+        uses: actions/cache/save@v4
+        with:
+          path: out
+          key: out-${{ github.run_id }}
+
+  deliver:
+    needs: run
+    if: needs.run.outputs.has_out == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: out
+          key: out-${{ github.run_id }}
+          fail-on-cache-miss: true
+      # A page that fails to publish must not hold back the Telegram messages.
+      - name: Upload page
+        if: hashFiles('out/site/index.html') != ''
+        continue-on-error: true
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: out/site
+      - name: Publish page
+        if: hashFiles('out/site/index.html') != ''
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Write private settings
+        env:
+          BRIEF_CONFIG: ${{ secrets.BRIEF_CONFIG }}
+        run: printf '%s' "$BRIEF_CONFIG" > src/lib/config.js
+      - name: Send brief
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+        run: node src/bot.mjs flush

@@ -1,0 +1,77 @@
+:root{color-scheme:light dark;--bg:#F6F6F3;--card:#FFFFFF;--wash:#FCFCFB;--ink:#2E2C27;--soft:#6B6A63;--grey:#A3A298;--hair:#E4E3DC;--line:#EFEEE8;--accent:#2E2C27;--accent-ink:#FCFCFB;--up:#2F7D4F;--down:#B23A2E}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#121211;--card:#1C1C1A;--wash:#181816;--ink:#ECEBE6;--soft:#A9A79E;--grey:#6F6D66;--hair:#2F2E2B;--line:#272724;--accent:#ECEBE6;--accent-ink:#121211;--up:#5BC489;--down:#F0806F}
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.5;-webkit-text-size-adjust:100%}
+a{color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+
+/* header */
+.top{background:var(--wash);border-bottom:1px solid var(--hair)}
+.top .wrap{padding-top:24px;padding-bottom:20px}
+.date{color:var(--soft);font-size:13px}
+h1{font-family:Georgia,"Times New Roman",serif;font-weight:600;font-size:30px;margin:2px 0 16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.kpi{background:var(--card);border:1px solid var(--hair);border-radius:10px;padding:10px 14px;min-width:0}
+.k{color:var(--soft);font-size:12px}
+.v{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d{font-size:12px;font-variant-numeric:tabular-nums}
+
+/* tab bar */
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--hair)}
+.tabs-in{display:flex;gap:6px;align-items:center;padding-top:10px;padding-bottom:10px;overflow-x:auto;scrollbar-width:none}
+.tabs-in::-webkit-scrollbar{display:none}
+.tabs a{flex:none;text-decoration:none;font-size:14px;font-weight:500;color:var(--soft);padding:7px 14px;border-radius:999px;border:1px solid var(--hair);background:var(--card)}
+.tabs a.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.mode{flex:none;margin-left:auto;font:inherit;font-size:13px;color:var(--soft);background:none;border:1px solid var(--hair);border-radius:999px;padding:6px 12px;cursor:pointer}
+
+/* panes */
+main.wrap{padding-top:8px;padding-bottom:40px}
+.pane{scroll-margin-top:64px}
+.pane[hidden]{display:none}
+.pane-title{font-family:Georgia,serif;font-weight:600;font-size:22px;margin:22px 0 12px}
+body:not(.one-page) .pane-title{display:none}
+body:not(.one-page) .pane{padding-top:14px}
+
+/* cards */
+.card{background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:14px 16px;min-width:0}
+.card h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);font-weight:600;margin:0 0 8px}
+.card h2 a{text-decoration:none}
+.card h2 .sub{display:inline;text-transform:none;letter-spacing:0;margin-left:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.masonry{columns:3 330px;column-gap:12px}
+.masonry>.card{break-inside:avoid;margin:0 0 12px;display:block}
+
+/* tables */
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.sub{display:block;color:var(--grey);font-size:11px;font-weight:400}
+.px,.chg{text-align:right;white-space:nowrap} .chg{padding-left:12px;font-size:13px} .cv,.cp{display:block}
+.up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--soft)}
+
+/* news */
+ol{margin:0;padding-left:22px} li{margin:0 0 9px;color:var(--grey)} li:last-child{margin-bottom:0} li::marker{font-size:12px}
+li a{color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+li a:visited{color:var(--soft)}
+li a:hover{text-decoration:underline}
+.meta{display:block;color:var(--soft);font-size:12px}
+.note,.quiet{color:var(--soft);font-size:12px;margin:8px 0 0} .err{color:var(--down);font-size:13px;margin:0}
+
+/* weather */
+.wx-city{font-weight:600}
+.wx-now{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
+.wx-now span{font-size:13px;font-weight:400;color:var(--soft);margin-left:8px}
+.wx-day{color:var(--soft);font-size:13px}
+.wear{margin-top:8px;font-size:14px;overflow-wrap:anywhere}
+.wear span{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin-right:4px}
+
+@media (max-width:640px){
+  .wrap{padding:0 14px}
+  .top .wrap{padding-top:18px;padding-bottom:14px}
+  h1{font-size:24px;margin-bottom:12px}
+  .kpis{grid-template-columns:repeat(2,1fr);gap:8px}
+  .v{font-size:17px}
+  .card{padding:12px 14px}
+}
