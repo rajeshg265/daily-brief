@@ -91,6 +91,28 @@ function newsCards(g, now, emptyText) {
   return groups.map((x) => card(`${g.name} · ${x.name}`, `<ol>${x.items.map(li).join('')}</ol>`, g.home)).join('');
 }
 
+// News under region headings (CONFIG.NEWS_SECTIONS), cards left to right in reading order.
+// Sources not named in a section follow at the end.
+function newsPane(sites, now) {
+  const cards = (list) => `<div class="rows">${list.map((g) => newsCards(g, now, 'No headlines found.')).join('')}</div>`;
+  const sections = CONFIG.NEWS_SECTIONS || [];
+  if (!sections.length) return cards(sites);
+  const byName = new Map(sites.map((g) => [g.name, g]));
+  const used = new Set();
+  let html = '';
+  for (const [heading, names] of sections) {
+    const list = names.filter((n) => byName.has(n)).map((n) => {
+      used.add(n);
+      const g = byName.get(n);
+      const prefix = `${heading} · `;
+      return g.name.startsWith(prefix) ? { ...g, name: g.name.slice(prefix.length) } : g;
+    });
+    if (list.length) html += `<h3 class="group-title">${esc(heading)}</h3>${cards(list)}`;
+  }
+  const rest = sites.filter((g) => !used.has(g.name));
+  return html + (rest.length ? cards(rest) : '');
+}
+
 const TABS = [['weather', 'Weather'], ['markets', 'Markets'], ['news', 'News'], ['following', 'Following']];
 
 export function buildPage(d) {
@@ -101,8 +123,8 @@ export function buildPage(d) {
   const panes = {
     weather: weatherBlock(d),
     markets: marketPanels(d),
-    news: `<div class="masonry">${d.sites.map((g) => newsCards(g, now, 'No headlines found.')).join('')}</div>`,
-    following: `<div class="masonry">${d.topics.map((g) => newsCards(g, now, 'Nothing new.')).join('')}</div>`,
+    news: newsPane(d.sites, now),
+    following: `<div class="rows">${d.topics.map((g) => newsCards(g, now, 'Nothing new.')).join('')}</div>`,
   };
   return `<header class="top"><div class="wrap">`
     + `<div class="date">${when.date} · updated ${when.time}</div>`
